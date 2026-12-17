@@ -1,0 +1,26 @@
+# Dependências (evita o 10k no Git)
+node_modules/
+**/node_modules/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+
+# Build a arquivos compilados
+dist/
+**/dist/
+build/
+
+# Banco de dados local (SQLite)
+*.db
+*.db-journal
+
+#Logs e cache
+npm-debug.log*
+coverage/
+
+# Pastas geradas automaticamente pelo Prisma 8 para IA
+.agents/
+.claude/
+.cursor/
+.devin/
