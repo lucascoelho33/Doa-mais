@@ -1,5 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import swagger from '@fastify/swagger'
+import swaggerUi from '@fastify/swagger-ui'
 import { doadoresRoutes } from "./routes/doadores.js";
 import { projetosRoutes } from "./routes/projetos.js";
 import { doacoesRoutes } from "./routes/doacoes.js";
@@ -16,6 +18,22 @@ async function start() {
         await app.register(cors, {
             origin: true,
         });
+
+        // Swagger (gera a especificação OpenAPI)
+        await app.register(swagger, {
+            openapi: {
+                info: {
+                    title: 'Doa+ API',
+                    description: 'API REST para gerenciamento de doadores, projetos sociais, doações, despesas e auditoria.',
+                    version: '1.0.0',
+                },
+            },
+        })
+
+        // Swagger UI (interface visual em /docs)
+        await app.register(swaggerUi, {
+            routePrefix: '/docs'
+        })
 
         app.get("/health", async () => {
             return { status: "ok", projeto: "Doa+" };
