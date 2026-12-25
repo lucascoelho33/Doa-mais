@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+  output = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Doador {
+  id           Int      @id @default(autoincrement())
+  nome         String
+  email        String   @unique
+  telefone     String?
+  documento    String?  @unique // CPF ou CNPJ
+  segmento     String   @default("PESSOA_FISICA") // PESSOA_FISICA, JURIDICA, VOLUNTARIO
+  criadoEm     DateTime @default(now())
+  doacoes      Doacao[]
+}
+
+model Projeto {
+  id           Int       @id @default(autoincrement())
+  nome         String
+  descricao    String
+  metaValor    Float
+  ativo        Boolean   @default(true)
+  criadoEm     DateTime  @default(now())
+  doacoes      Doacao[]
+  despesas     Despesa[]
+}
+
+model Doacao {
+  id              Int      @id @default(autoincrement())
+  valor           Float
+  data            DateTime @default(now())
+  formaPagamento  String   // CARTAO, BOLETO, TRANSFERENCIA, PIX
+  recorrente      Boolean  @default(false)
+  doadorId        Int
+  projetoId       Int
+  doador          Doador   @relation(fields: [doadorId], references: [id])
+  projeto         Projeto  @relation(fields: [projetoId], references: [id])
+}
+
+model Despesa {
+  id            Int      @id @default(autoincrement())
+  descricao     String
+  valor         Float
+  data          DateTime @default(now())
+  comprovante   String?
+  projetoId     Int
+  projeto       Projeto  @relation(fields: [projetoId], references: [id])
+}
+
+model LogAuditoria {
+  id            Int      @id @default(autoincrement())
+  acao          String
+  entidade      String
+  detalhes      String?
+  responsavel   String
+  criadoEm      DateTime @default(now())
+}
