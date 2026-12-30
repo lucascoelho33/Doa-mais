@@ -58,6 +58,9 @@ function App() {
   const [valorDespesa, setValorDespesa] = useState('')
   const [comprovanteDespesa, setComprovanteDespesa] = useState('')
   const [projetoIdDespesa, setProjetoIdDespesa] = useState('')
+  const [filtroEntidade, setFiltroEntidade] = useState('')
+  const [filtroAcao, setFiltroAcao] = useState('')
+  const [buscaAuditoria, setBuscaAuditoria] = useState('')
 
   async function carregarTudo() {
     setCarregando(true)
@@ -248,6 +251,57 @@ function App() {
     setErro(null)
     setFeedback(null)
     setAba(novaAba)
+  }
+
+  const auditoriaFiltrada = auditoria.filter((item) => {
+    if (filtroEntidade && item.entidade !== filtroEntidade) return false
+    if (filtroAcao && item.acao !== filtroAcao) return false
+    if (buscaAuditoria.trim()) {
+      const termo = buscaAuditoria.trim().toLowerCase()
+      const match =
+        item.detalhes.toLocaleLowerCase().includes(termo) ||
+        item.responsavel.toLocaleLowerCase().includes(termo) ||
+        String(item.id).includes(termo)
+      if (!match) return false
+    }
+    return true
+  })
+
+  function escaparCsv(valor: string | number) {
+    const texto = String(valor).replace(/"/g, '""')
+    return `"${texto}"`
+  }
+
+  function exportarAuditoriaCsv() {
+    const cabecalho = [
+      'id',
+      'acao',
+      'entidade',
+      'detalhes',
+      'responsavel',
+      'criadoEm',
+    ]
+    const linhas = auditoriaFiltrada.map((item) =>
+      [
+        escaparCsv(item.id),
+        escaparCsv(item.acao),
+        escaparCsv(item.entidade),
+        escaparCsv(item.detalhes),
+        escaparCsv(item.responsavel),
+        escaparCsv(item.criadoEm),
+      ].join(';')
+    )
+
+    const csvComBom = '\uFEFF' + [cabecalho.join(';'), ...linhas].join('\r\n')
+    const blob = new Blob([csvComBom], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `auditoria-doa-mais-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+
+    URL.revokeObjectURL(url)
   }
 
   const inputStyle = {
@@ -729,183 +783,148 @@ function App() {
         </section>
       )}
 
-      {aba === 'despesas' && (
-        <section style={{ display: 'grid', gap: '1.5rem' }}>
-          <form
-            onSubmit={handleCriarDespesa}
+      {aba === 'auditoria' && (
+        <section style={{ display: 'grid', gap: '1rem' }}>
+          <div
             style={{
-              display: 'grid',
+              display: 'flex',
               gap: '0.75rem',
-              padding: '1.25rem',
-              borderRadius: '12px',
-              border: '1px solid #e5e7eb',
+              flexWrap: 'wrap',
+              alignItems: 'center',
             }}
           >
-            <h2 style={{ margin: 0 }}>Nova Despesa</h2>
             <select
-              value={projetoIdDespesa}
-              onChange={(e) => setProjetoIdDespesa(e.target.value)}
+              value={filtroEntidade}
+              onChange={(e) => setFiltroEntidade(e.target.value)}
               style={inputStyle}
             >
-              <option value="">Selecione o projeto *</option>
-              {projetos.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nome}
-                </option>
-              ))}
+              <option value="">Todas as entidades</option>
+              <option value="Doador">Doador</option>
+              <option value="Projeto">Projeto</option>
+              <option value="Doacao">Doacao</option>
+              <option value="Despesa">Despesa</option>
             </select>
-            <input
-              placeholder="Descrição da despesa *"
-              value={descricaoDespesa}
-              onChange={(e) => setDescricaoDespesa(e.target.value)}
+
+            <select
+              value={filtroAcao}
+              onChange={(e) => setFiltroAcao(e.target.value)}
               style={inputStyle}
-            />
+            >
+              <option value="">Todas as ações</option>
+              <option value="CREATE">CREATE</option>
+              <option value="UPDATE">UPDATE</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+
             <input
-              type="number"
-              step="0.01"
-              placeholder="Valor em R$ *"
-              value={valorDespesa}
-              onChange={(e) => setValorDespesa(e.target.value)}
-              style={inputStyle}
+              placeholder="Buscar nos detalhes ou ID..."
+              value={buscaAuditoria}
+              onChange={(e) => setBuscaAuditoria(e.target.value)}
+              style={{ ...inputStyle, flex: 1, minWidth: '200px' }}
             />
-            <input
-              placeholder="Comprovante / link / referência (opcional)"
-              value={comprovanteDespesa}
-              onChange={(e) => setComprovanteDespesa(e.target.value)}
-              style={inputStyle}
-            />
+
             <button
-              type="submit"
+              type="button"
+              onClick={exportarAuditoriaCsv}
               style={{
-                padding: '0.65rem 1rem',
+                padding: '0.6rem 1rem',
                 borderRadius: '8px',
-                border: 'none',
-                backgroundColor: '#dc2626',
+                border: '1px solid #d1d5db',
+                backgroundColor: '#16a34a',
                 color: '#fff',
-                fontWeight: 600,
                 cursor: 'pointer',
-                width: 'fit-content',
+                fontWeight: 600,
               }}
             >
-              Registrar Despesa
+              Exportar CSV ({auditoriaFiltrada.length})
             </button>
-          </form>
-
-          <div style={{ display: 'grid', gap: '0.75rem' }}>
-            {despesas.map((d) => (
-              <div
-                key={d.id}
-                style={{
-                  padding: '1rem',
-                  borderRadius: '10px',
-                  border: '1px solid #e5e7eb',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '1rem',
-                }}
-              >
-                <div>
-                  <strong>{d.descricao}</strong>
-                  <div style={{ fontSize: '0.9rem', color: '#6b7280' }}>
-                    Projeto: {d.projeto?.nome ?? `#${d.projetoId}`}
-                    {d.comprovante ? ` · Comprovante: ${d.comprovante}` : ''}
-                  </div>
-                </div>
-                <strong style={{ color: '#991b1b' }}>
-                  {formatarMoeda(d.valor)}
-                </strong>
-              </div>
-            ))}
           </div>
-        </section>
-      )}
 
-      {aba === 'auditoria' && (
-        <section
-          style={{
-            borderRadius: '12px',
-            border: '1px solid #e5e7eb',
-            overflowX: 'auto',
-            backgroundColor: '#ffffff',
-          }}
-        >
-          <table
+          <div
             style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: '0.92rem',
+              borderRadius: '12px',
+              border: '1px solid #e5e7eb',
+              overflowX: 'auto',
+              backgroundColor: '#ffffff',
             }}
           >
-            <thead>
-              <tr
-                style={{
-                  backgroundColor: '#f9fafb',
-                  borderBottom: '1px solid #e5e7eb',
-                  textAlign: 'left',
-                }}
-              >
-                <th style={{ padding: '0.75rem 1rem' }}>#</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Ação</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Entidade</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Detalhes</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Responsável</th>
-                <th style={{ padding: '0.75rem 1rem' }}>Data/Hora</th>
-              </tr>
-            </thead>
-            <tbody>
-              {auditoria.map((item) => (
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                fontSize: '0.92rem',
+              }}
+            >
+              <thead>
                 <tr
-                  key={item.id}
-                  style={{ borderBottom: '1px solid #f3f4f6' }}
+                  style={{
+                    backgroundColor: '#f9fafb',
+                    borderBottom: '1px solid #e5e7eb',
+                    textAlign: 'left',
+                  }}
                 >
-                  <td style={{ padding: '0.75rem 1rem', color: '#6b7280' }}>
-                    {item.id}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>
-                    <span
+                  <th style={{ padding: '0.75rem 1rem' }}>#</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Ação</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Entidade</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Detalhes</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Responsável</th>
+                  <th style={{ padding: '0.75rem 1rem' }}>Data/Hora</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditoriaFiltrada.map((item) => (
+                  <tr
+                    key={item.id}
+                    style={{ borderBottom: '1px solid #f3f4f6' }}
+                  >
+                    <td style={{ padding: '0.75rem 1rem', color: '#6b7280' }}>
+                      {item.id}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem' }}>
+                      <span
+                        style={{
+                          padding: '0.2rem 0.5rem',
+                          borderRadius: '6px',
+                          backgroundColor: '#eff6ff',
+                          color: '#1e40af',
+                          fontWeight: 600,
+                          fontSize: '0.8rem',
+                        }}
+                      >
+                        {item.acao}
+                      </span>
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem', fontWeight: 500 }}>
+                      {item.entidade}
+                    </td>
+                    <td style={{ padding: '0.75rem 1rem' }}>{item.detalhes}</td>
+                    <td style={{ padding: '0.75rem 1rem', color: '#4b5563' }}>
+                      {item.responsavel}
+                    </td>
+                    <td
                       style={{
-                        padding: '0.2rem 0.5rem',
-                        borderRadius: '6px',
-                        backgroundColor: '#eff6ff',
-                        color: '#1e40af',
-                        fontWeight: 600,
-                        fontSize: '0.8rem',
+                        padding: '0.75rem 1rem',
+                        color: '#6b7280',
+                        whiteSpace: 'nowrap',
                       }}
                     >
-                      {item.acao}
-                    </span>
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem', fontWeight: 500 }}>
-                    {item.entidade}
-                  </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>{item.detalhes}</td>
-                  <td style={{ padding: '0.75rem 1rem', color: '#4b5563' }}>
-                    {item.responsavel}
-                  </td>
-                  <td
-                    style={{
-                      padding: '0.75rem 1rem',
-                      color: '#6b7280',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {formatarData(item.criadoEm)}
-                  </td>
-                </tr>
-              ))}
-              {auditoria.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={6}
-                    style={{ padding: '1rem', color: '#6b7280' }}
-                  >
-                    Nenhum registro de auditoria encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                      {formatarData(item.criadoEm)}
+                    </td>
+                  </tr>
+                ))}
+                {auditoriaFiltrada.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      style={{ padding: '1rem', color: '#6b7280' }}
+                    >
+                      Nenhum registro de auditoria encontrado.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </main>

@@ -23,15 +23,28 @@ export async function doadoresRoutes(app: FastifyInstance) {
       return reply.status(400).send({ error: "nome e email são obrigatórios" });
     }
 
-    const doador = await prisma.doador.create({
-      data: {
-        nome,
-        email,
-        telefone: telefone ?? null,
-        documento: documento ?? null,
-        segmento: segmento ?? "PESSOA_FISICA",
-      },
-    });
+    const emailNormalizado = email.trim().toLowerCase();
+
+    let doador;
+    try {
+      doador = await prisma.doador.create({
+        data: {
+          nome: nome.trim(),
+          email: emailNormalizado,
+          telefone,
+          documento,
+          segmento,
+        },
+      });
+    } catch (error: unknown) {
+      const prismaError = error as { code?: string };
+      if (prismaError?.code === "P2002") {
+        return reply
+          .status(409)
+          .send({ error: "Já existe um doador cadastrado com este e-mail." });
+      }
+      throw error;
+    }
 
     await prisma.logAuditoria.create({
       data: {
